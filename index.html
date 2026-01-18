@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Human vs Non-Human Detector</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f5f7fa;
+        max-width: 800px;
+        margin: auto;
+        padding: 20px;
+        text-align: center;
+    }
+    .container {
+        background: white;
+        padding: 25px;
+        border-radius: 10px;
+        box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+    img {
+        max-width: 100%;
+        margin-top: 15px;
+        border-radius: 8px;
+    }
+    button {
+        padding: 12px 25px;
+        border: none;
+        background: #007bff;
+        color: white;
+        font-size: 16px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    button:hover {
+        background: #0056b3;
+    }
+    .result {
+        margin-top: 20px;
+        padding: 15px;
+        background: #eef6ff;
+        border-radius: 8px;
+    }
+    .error {
+        color: red;
+    }
+</style>
+</head>
+
+<body>
+<div class="container">
+    <h1>Human vs Non-Human Detector</h1>
+
+    <input type="file" id="imageInput" accept="image/*">
+    <br><br>
+    <button onclick="analyze()">Upload & Analyze</button>
+
+    <div id="preview"></div>
+    <div id="result"></div>
+</div>
+
+<script>
+/* ===============================
+   ROBOTFLOW CONFIG (ADDED)
+================================ */
+const API_KEY = "BTKLUVQUw1OBa2fvx9Yq";
+const MODEL_ID = "human-or-not-human-opsok/1";
+const API_URL = `https://detect.roboflow.com/${MODEL_ID}?api_key=${API_KEY}`;
+
+/* ===============================
+   MAIN FUNCTION
+================================ */
+function analyze() {
+    const fileInput = document.getElementById("imageInput");
+    const resultDiv = document.getElementById("result");
+    const previewDiv = document.getElementById("preview");
+
+    if (!fileInput.files.length) {
+        alert("Please select an image first.");
+        return;
+    }
+
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = async function () {
+        previewDiv.innerHTML = `
+            <h3>Uploaded Image</h3>
+            <img src="${reader.result}">
+        `;
+
+        resultDiv.innerHTML = "Analyzing image...";
+
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: reader.result.split(",")[1]
+            });
+
+            const data = await response.json();
+            const predictions = data.predictions || [];
+
+            if (predictions.length > 0) {
+                const top = predictions.reduce((a, b) =>
+                    a.confidence > b.confidence ? a : b
+                );
+
+                resultDiv.innerHTML = `
+                    <div class="result">
+                        <h2>Detected: ${top.class}</h2>
+                        <p><strong>Confidence:</strong> ${(top.confidence * 100).toFixed(2)}%</p>
+                        <p><strong>Objects Found:</strong> ${predictions.length}</p>
+                    </div>
+                `;
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="result">
+                        <h2>No Human Detected</h2>
+                    </div>
+                `;
+            }
+
+        } catch (error) {
+            resultDiv.innerHTML = `
+                <p class="error">Error: ${error.message}</p>
+            `;
+        }
+    };
+
+    reader.readAsDataURL(file);
+}
+</script>
+</body>
+</html>
